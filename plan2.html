@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="referrer" content="no-referrer" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>方案二：香格里拉深度游（8日）</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f8fafc; color: #0f172a; }
+  .layout { display: flex; width: 100%; height: 100vh; position: relative; }
+
+  /* Left Day-by-Day Itinerary Panel */
+  .sidebar {
+    width: 285px; height: 100%; background: #ffffff; border-right: 1px solid #e2e8f0;
+    display: flex; flex-direction: column; z-index: 900; flex-shrink: 0;
+    box-shadow: 2px 0 12px rgba(15,23,42,0.06);
+  }
+  .sb-header {
+    padding: 12px 14px; background: #0f172a; color: #fff;
+    border-bottom: 3px solid #059669;
+  }
+  .sb-header h1 { font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+  .sb-header .sb-sub { font-size: 11.5px; color: #cbd5e1; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; }
+  .sb-badge { background: #059669; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .sb-list { flex: 1; overflow-y: auto; padding: 8px; }
+  .day-group { margin-bottom: 8px; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff; }
+  .day-head {
+    padding: 7px 10px; background: #f8fafc; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    border-bottom: 1px solid #f1f5f9; transition: background 0.15s;
+  }
+  .day-head:hover { background: #f1f5f9; }
+  .day-head.active { background: #eff6ff; border-left: 3px solid #059669; }
+  .day-title { font-size: 12.5px; font-weight: 800; color: #0f172a; }
+  .day-drive { font-size: 11px; font-weight: 600; color: #059669; background: #fff; border: 1px solid #e2e8f0; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+  .stop-item {
+    padding: 7px 10px; display: flex; align-items: center; gap: 8px;
+    cursor: pointer; transition: background 0.12s; border-top: 1px solid #f8fafc;
+  }
+  .stop-item:hover { background: #f8fafc; }
+  .stop-item.active { background: #fef2f2; }
+  .stop-num {
+    width: 22px; height: 22px; border-radius: 50%; background: #0f172a; color: #fff;
+    font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .stop-item.active .stop-num { background: #059669; }
+  .stop-meta { min-width: 0; flex: 1; }
+  .stop-name { font-size: 12.5px; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stop-time { font-size: 11px; color: #64748b; margin-top: 1px; }
+
+  /* Center Map */
+  .map-wrap { flex: 1; position: relative; height: 100%; }
+  #map { width: 100%; height: 100%; background: #eef3ec; }
+
+  /* Floating Top Controls on Map */
+  .map-top-bar {
+    position: absolute; top: 12px; left: 12px; right: 12px; z-index: 800;
+    display: flex; align-items: center; justify-content: space-between; pointer-events: none; gap: 8px; flex-wrap: wrap;
+  }
+  .bar-group { display: flex; gap: 6px; pointer-events: none; }
+  .pill-btn {
+    pointer-events: auto; background: rgba(255,255,255,0.96); color: #0f172a;
+    border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 12px;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(15,23,42,0.14); transition: all 0.15s;
+  }
+  .pill-btn:hover, .pill-btn.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+
+  /* Numbered Circle Map Marker */
+  .num-pin { display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); cursor: pointer; }
+  .num-circle {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #ffffff; color: #0f172a; border: 2.5px solid #0f172a;
+    font-size: 12px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 8px rgba(15,23,42,0.32); transition: all 0.15s ease;
+  }
+  .num-pin.selected .num-circle, .num-pin:hover .num-circle {
+    background: #0f172a; color: #ffffff; border-color: #ffffff; transform: scale(1.18);
+  }
+  .num-pin.accent .num-circle { border-color: #059669; color: #059669; }
+  .num-pin.accent.selected .num-circle, .num-pin.accent:hover .num-circle { background: #059669; color: #fff; border-color: #fff; }
+  .num-text {
+    margin-top: 3px; background: rgba(255,255,255,0.95); color: #0f172a;
+    padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700;
+    white-space: nowrap; box-shadow: 0 1px 4px rgba(15,23,42,0.22);
+    border: 1px solid rgba(15,23,42,0.12);
+  }
+
+  /* Right Slide-In Scenic Photo Detail Drawer */
+  .drawer {
+    position: absolute; top: 12px; right: 12px; bottom: 12px; width: 325px; max-width: calc(100% - 24px);
+    background: #ffffff; border-radius: 16px; z-index: 950;
+    box-shadow: 0 12px 36px rgba(15,23,42,0.26); border: 1px solid #e2e8f0;
+    display: flex; flex-direction: column; overflow: hidden;
+    transform: translateX(365px); opacity: 0; pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .drawer.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
+  .drawer-img-wrap { position: relative; width: 100%; height: 195px; background: linear-gradient(135deg, #1e293b, #334155); flex-shrink: 0; }
+  .drawer-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .drawer-close {
+    position: absolute; top: 10px; right: 10px; width: 32px; height: 32px;
+    border-radius: 50%; border: none; background: rgba(255,255,255,0.92); color: #0f172a;
+    font-size: 18px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .drawer-close:hover { background: #0f172a; color: #fff; }
+  .drawer-day-pill {
+    position: absolute; bottom: 10px; left: 10px;
+    background: rgba(15,23,42,0.84); color: #fff; font-size: 11.5px; font-weight: 700;
+    padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(4px);
+  }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  .drawer-title { font-size: 18px; font-weight: 800; color: #0f172a; line-height: 1.3; }
+  .drawer-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .d-tag { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #334155; }
+  .d-tag.accent { background: #fef2f2; color: #059669; border: 1px solid rgba(220,38,38,0.18); }
+  .drawer-info { margin-top: 11px; display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #334155; }
+  .info-line { display: flex; gap: 6px; line-height: 1.5; }
+  .info-line strong { color: #0f172a; flex-shrink: 0; }
+  .nav-box {
+    margin-top: 10px; padding: 9px 11px; background: #f8fafc; border-radius: 10px;
+    border-left: 3.5px solid #059669; font-size: 12.5px; color: #0f172a;
+  }
+  .amap-go {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    margin-top: 10px; width: 100%; padding: 8px 12px; border-radius: 10px;
+    background: #1677ff; color: #fff; font-size: 12.5px; font-weight: 700;
+    text-decoration: none; transition: opacity 0.15s;
+  }
+  .amap-go:hover { opacity: 0.9; }
+  .drawer-desc { margin-top: 10px; font-size: 13px; line-height: 1.65; color: #475569; }
+  .drawer-foot {
+    padding: 10px 14px; border-top: 1px solid #e2e8f0; background: #f8fafc;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .nav-btn {
+    flex: 1; padding: 7px 10px; border-radius: 10px; border: 1px solid #cbd5e1;
+    background: #fff; color: #0f172a; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .nav-btn:hover { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  @media (max-width: 720px) {
+    .sidebar { width: 215px; }
+    .drawer { width: 280px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sb-header">
+      <h1>方案二：香格里拉深度游（8日）</h1>
+      <div class="sb-sub">
+        <span>支持放大至街道级 · 点击看实景</span>
+        <span class="sb-badge">1,020 km</span>
+      </div>
+    </div>
+    <div class="sb-list" id="sbList"></div>
+  </aside>
+
+  <div class="map-wrap">
+    <div class="map-top-bar">
+      <div class="bar-group">
+        <button class="pill-btn" id="btnAll">🗺️ 全程全景</button>
+        <button class="pill-btn active" id="btnRoad">🚗 高德路网</button>
+        <button class="pill-btn" id="btnSat">🛰️ 卫星地形</button>
+      </div>
+      <div class="bar-group">
+        <button class="pill-btn" id="btnToggleSb">☰ 行程单</button>
+      </div>
+    </div>
+    <div id="map"></div>
+
+    <div class="drawer" id="drawer">
+      <div class="drawer-img-wrap">
+        <img id="dImg" src="" alt="景点实景图" />
+        <button class="drawer-close" id="dClose" title="关闭">×</button>
+        <div class="drawer-day-pill" id="dDayPill"></div>
+      </div>
+      <div class="drawer-body">
+        <div class="drawer-title" id="dTitle"></div>
+        <div class="drawer-tags">
+          <span class="d-tag accent" id="dTime"></span>
+          <span class="d-tag" id="dAlt"></span>
+        </div>
+        <div class="drawer-info">
+          <div class="info-line"><strong>🚗 车程：</strong><span id="dDrive"></span></div>
+        </div>
+        <div class="nav-box"><strong>📍 导航关键词：</strong><span id="dNav"></span></div>
+        <a class="amap-go" id="dAmapLink" href="#" target="_blank" rel="noopener">🧭 在高德地图中打开定位 / 导航</a>
+        <p class="drawer-desc" id="dDesc"></p>
+      </div>
+      <div class="drawer-foot">
+        <button class="nav-btn" id="btnPrev">← 上一站</button>
+        <button class="nav-btn" id="btnNext">下一站 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DAYS = [{"day": "D1", "label": "第一天 · 1.8 (周五)", "drive_total": "纯驾驶约 4.5h", "stops": [{"name": "昆明出发", "short": "昆明", "lat": 25.0406, "lng": 102.7123, "alt": "1,890m", "time": "08:30 适当早起出发", "drive": "昆明 → 大理海东：约 340km / 4–4.5h（杭瑞高速）", "nav": "昆明市区 / 杭瑞高速入口", "img": "photos/kunming.jpg", "desc": "建议 08:30 前取车上高速，中途在楚雄服务区休整一次，约 13:00 抵达大理海东吃午饭。"}, {"name": "大理海东 · 双廊/小普陀", "short": "大理海东", "lat": 25.9105, "lng": 100.193, "alt": "1,980m", "time": "14:00–18:45 看日落", "drive": "海东沿湖自驾半天（理想邦→文笔村→小普陀→双廊）", "nav": "双廊古镇 / 文笔村彩虹公路", "img": "photos/haidong.jpg", "desc": "下午沿洱海东岸自驾看海鸥与 18:35 绝美日落。住宿对比双廊古镇和大理古城，哪个便宜住哪个（大理古城次日去龙龛仅 15 分钟）。"}]}, {"day": "D2", "label": "第二天 · 1.9 (周六)", "drive_total": "纯驾驶约 2.5h", "stops": [{"name": "大理海西 · 龙龛码头", "short": "龙龛码头", "lat": 25.6768, "lng": 100.1965, "alt": "1,970m", "time": "09:00–16:30（可自然醒）", "drive": "海西沿线短途开车约 40 分钟", "nav": "阳光便利店（龙龛村）", "img": "photos/longkan.jpg", "desc": "导航「阳光便利店」停车方便，步行几分钟到龙龛码头看冬季红水杉与海鸥！顺逛才村、磻溪 S 弯、喜洲古镇。"}, {"name": "丽江古城（夜生活）", "short": "丽江古城", "lat": 26.8721, "lng": 100.233, "alt": "2,400m", "time": "17:00出发 · 19:30到", "drive": "大理 → 丽江：约 175km / 2–2.5h（大丽高速）", "nav": "丽江古城南门 / 北门停车场", "img": "photos/lijiang.jpg", "desc": "傍晚抵达入住古城周边，吃腊排骨火锅/野生菌，逛四方街、大水车与民谣清吧，感受丽江夜生活。"}]}, {"day": "D3", "label": "第三天 · 1.10 (周日)", "drive_total": "纯驾驶约 1.5h", "stops": [{"name": "玉龙雪山 · 云杉坪 · 蓝月谷", "short": "玉龙雪山", "lat": 27.118, "lng": 100.228, "alt": "3,240m–4,506m", "time": "07:45 早起避高峰", "drive": "丽江 ↔ 玉龙雪山：单程约 30km / 50 分钟", "nav": "玉龙雪山游客中心（甘海子）", "img": "photos/yulong.jpg", "desc": "上午乘索道玩云杉坪（可提前 7 天在「丽江旅游集团」抢冰川大索道票），下午顺光打卡蒂芙尼蓝的蓝月谷，傍晚返回丽江。"}]}, {"day": "D4", "label": "第四天 · 1.11 (周一)", "drive_total": "纯驾驶约 6h", "stops": [{"name": "虎跳峡（上虎跳）", "short": "虎跳峡", "lat": 27.189, "lng": 100.118, "alt": "1,800m", "time": "08:00 必须早起出发", "drive": "丽江 → 虎跳峡：约 90km / 1.5–2h", "nav": "虎跳峡景区（香格里拉段/上虎跳）", "img": "photos/hutiaoxia.jpg", "desc": "务必导航香格里拉段！走江边栈道近距离感受金沙江惊涛拍岸的震撼气势，游玩约 1.5 小时。"}, {"name": "白水台（中国棉花堡）", "short": "白水台", "lat": 27.503, "lng": 100.046, "alt": "2,380m", "time": "14:00–15:30", "drive": "虎跳峡 → 白水台：约 100km / 2.5h（盘山路）", "nav": "白水台景区", "img": "photos/baishuitai.jpg", "desc": "沿哈巴雪山公路抵达，晴天阳光下层层叠叠的钙华梯田宛如棉花堡。15:30 前出发，赶在天黑前到香格里拉。"}, {"name": "独克宗古城（入住休整）", "short": "独克宗古城", "lat": 27.8195, "lng": 99.7068, "alt": "3,300m", "time": "18:00 抵达", "drive": "白水台 → 独克宗：约 100km / 2–2.5h", "nav": "独克宗古城月光广场", "img": "photos/dukzong.jpg", "desc": "初上 3,300m 高原放慢动作，住带供氧/地暖酒店，吃热乎牦牛肉火锅；今晚不洗头、少喝酒防高反。"}]}, {"day": "D5", "label": "第五天 · 1.12 (周二)", "drive_total": "纯驾驶约 1h", "stops": [{"name": "噶丹·松赞林寺", "short": "松赞林寺", "lat": 27.8615, "lng": 99.7145, "alt": "3,380m", "time": "09:30 睡好觉出发", "drive": "古城出发约 15 分钟", "nav": "噶丹松赞林寺景区游客中心", "img": "photos/songzanlin.jpg", "desc": "上午顺光拍金顶与湖面倒影最美，慢慢逛藏传佛教建筑与壁画。"}, {"name": "纳帕海依拉草原环湖", "short": "纳帕海", "lat": 27.868, "lng": 99.642, "alt": "3,270m", "time": "13:30–16:30", "drive": "环湖一圈约 35km / 边走边拍 1.5h", "nav": "纳帕海环湖西路", "img": "photos/napahai.jpg", "desc": "导航「纳帕海环湖西路」避开拉客骑马，1月看雪山湿地与越冬黑颈鹤；傍晚回独克宗逛龟山公园大转经筒。"}]}, {"day": "D6", "label": "第六天 · 1.13 (周三)", "drive_total": "纯驾驶约 1.5h", "stops": [{"name": "普达措国家公园", "short": "普达措", "lat": 27.835, "lng": 99.956, "alt": "3,600m", "time": "09:30 睡好觉出发", "drive": "香格里拉 ↔ 普达措：单程 40 分钟", "nav": "普达措国家公园游客中心", "img": "photos/napahai.jpg", "desc": "冬季雪林与属都湖木栈道漫步吸氧（也可备选巴拉格宗大峡谷）；下午回独克宗喝酥油茶、拍藏服大片，连住不用搬行李！"}]}, {"day": "D7", "label": "第七天 · 1.14 (周四)", "drive_total": "纯驾驶约 2.5h", "stops": [{"name": "白沙古镇（午后返丽江）", "short": "白沙古镇", "lat": 26.9595, "lng": 100.2175, "alt": "2,420m", "time": "13:00出发 · 15:30到", "drive": "香丽高速返丽江：约 175km / 2.5h", "nav": "白沙古镇停车场", "img": "photos/baisha.jpg", "desc": "上午在独克宗自然醒吃早午饭买伴手礼，13:00 走香丽高速回丽江，下午在白沙古镇喝咖啡直面玉龙雪山。"}]}, {"day": "D8", "label": "第八天 · 1.15 (周五)", "drive_total": "纯驾驶约 1.5h", "stops": [{"name": "香巴拉牧场（最后一天）", "short": "香巴拉牧场", "lat": 26.942, "lng": 100.195, "alt": "2,500m", "time": "10:00 自然醒出发", "drive": "丽江市区 → 牧场：约 35–40 分钟", "nav": "丽江香巴拉牧场", "img": "photos/shambala.jpg", "desc": "从香格里拉返回后的第二天！在雪山草甸牧场拍照、骑马、晒太阳放空，15:30–16:00 返城准备去机场。"}, {"name": "丽江三义国际机场", "short": "丽江机场", "lat": 26.6792, "lng": 100.2464, "alt": "2,240m", "time": "晚班机回家", "drive": "市区 → 机场：约 30km / 45 分钟", "nav": "丽江三义国际机场", "img": "photos/airport.jpg", "desc": "提前 2 小时到达机场办理异地还车与值机手续，圆满结束 8 天滇西北冬季自驾之旅！"}]}];
+const ROAD_SEGMENTS = [{"day": "D1", "color": "#1e293b", "dashed": false, "tooltip": "D1：昆明出发 → 大理海东 · 双廊/小普陀（实测公路约 349.6 km）", "coords": [[25.04059, 102.7123], [25.06817, 102.66675], [25.06259, 102.63168], [25.04193, 102.62431], [25.02783, 102.60146], [25.07251, 102.5985], [25.08528, 102.58282], [25.09707, 102.525], [25.09409, 102.45581], [25.15344, 102.40332], [25.171, 102.37154], [25.17146, 102.30304], [25.2053, 102.28275], [25.22178, 102.23895], [25.19391, 102.13242], [25.19616, 102.05905], [25.18377, 102.01988], [25.20324, 101.92643], [25.17556, 101.84557], [25.17352, 101.78812], [25.21464, 101.72871], [25.21566, 101.69587], [25.23011, 101.66859], [25.25868, 101.6332], [25.25282, 101.57947], [25.26449, 101.53135], [25.2975, 101.50387], [25.32295, 101.50236], [25.3402, 101.47923], [25.35987, 101.48218], [25.4258, 101.46123], [25.45136, 101.46492], [25.54339, 101.34201], [25.52887, 101.30738], [25.47873, 101.26096], [25.49285, 101.20034], [25.47609, 101.14424], [25.49337, 101.105], [25.46902, 101.01326], [25.48597, 100.98045], [25.48829, 100.9329], [25.5206, 100.8858], [25.5026, 100.78869], [25.53487, 100.73164], [25.53126, 100.67543], [25.54376, 100.64387], [25.52468, 100.57111], [25.55165, 100.5191], [25.54692, 100.46348], [25.56618, 100.39533], [25.55541, 100.35985], [25.56007, 100.33351], [25.61084, 100.33652], [25.63313, 100.32477], [25.67236, 100.34301], [25.70118, 100.32019], [25.7263, 100.2664], [25.76317, 100.25658], [25.80042, 100.26652], [25.83086, 100.24051], [25.90045, 100.22364], [25.90585, 100.19947], [25.92731, 100.1896], [25.91094, 100.19376]]}, {"day": "D2", "color": "#1e293b", "dashed": false, "tooltip": "D2：大理海东 · 双廊/小普陀 → 大理海西 · 龙龛码头（实测公路约 59.1 km）", "coords": [[25.91094, 100.19376], [25.90856, 100.19586], [25.91179, 100.19357], [25.91684, 100.19612], [25.92404, 100.18727], [25.92702, 100.19032], [25.93331, 100.18405], [25.9389, 100.17002], [25.96027, 100.16093], [25.96734, 100.15365], [25.97351, 100.13742], [25.98532, 100.12107], [25.99335, 100.11507], [26.00343, 100.11288], [26.00389, 100.10883], [25.99844, 100.10398], [25.99087, 100.10523], [25.97891, 100.10261], [25.96728, 100.09506], [25.94828, 100.0969], [25.94282, 100.09321], [25.93458, 100.09282], [25.87438, 100.11771], [25.76047, 100.12169], [25.72496, 100.14318], [25.68236, 100.16113], [25.67725, 100.16927], [25.68294, 100.18139], [25.67108, 100.18898], [25.67693, 100.19676]]}, {"day": "D2", "color": "#1e293b", "dashed": false, "tooltip": "D2：大理海西 · 龙龛码头 → 丽江古城（夜生活）（实测公路约 161.3 km）", "coords": [[25.67693, 100.19676], [25.67151, 100.17302], [25.68249, 100.1613], [25.76026, 100.12202], [25.8744, 100.1179], [25.93522, 100.093], [26.02271, 100.11308], [26.0356, 100.13183], [26.03951, 100.17428], [26.06695, 100.17292], [26.08301, 100.19774], [26.10948, 100.20261], [26.12803, 100.18753], [26.16927, 100.17828], [26.23466, 100.195], [26.30764, 100.16939], [26.32895, 100.18862], [26.34914, 100.17865], [26.40964, 100.18322], [26.44333, 100.15633], [26.48708, 100.18653], [26.53988, 100.17173], [26.58611, 100.20993], [26.64049, 100.22487], [26.65632, 100.2484], [26.72667, 100.25923], [26.75297, 100.28035], [26.76702, 100.27379], [26.79258, 100.29094], [26.83511, 100.28215], [26.87062, 100.25142], [26.87049, 100.23269]]}, {"day": "D3", "color": "#1e293b", "dashed": false, "tooltip": "D3：丽江古城（夜生活） → 玉龙雪山 · 云杉坪 · 蓝月谷（实测公路约 33.5 km）", "coords": [[26.87049, 100.23269], [26.86907, 100.22849], [26.87257, 100.2271], [26.87972, 100.23091], [26.88582, 100.23078], [26.88857, 100.22674], [26.901, 100.22353], [26.99522, 100.24018], [27.01246, 100.26032], [27.032, 100.26161], [27.03187, 100.26745], [27.05792, 100.26273], [27.07504, 100.26641], [27.08454, 100.26422], [27.09054, 100.25829], [27.10306, 100.2526], [27.1009, 100.25131], [27.10186, 100.23622], [27.11266, 100.22688], [27.1167, 100.22976]]}, {"day": "D4", "color": "#1e293b", "dashed": false, "tooltip": "D4：玉龙雪山 · 云杉坪 · 蓝月谷 → 虎跳峡（上虎跳）（实测公路约 90.4 km）", "coords": [[27.1167, 100.22976], [27.1216, 100.23215], [27.11633, 100.23242], [27.11919, 100.23718], [27.11461, 100.23627], [27.11102, 100.24501], [27.10322, 100.25248], [27.1179, 100.25078], [27.12113, 100.25566], [27.12346, 100.25264], [27.12265, 100.25741], [27.12946, 100.24111], [27.13081, 100.24878], [27.12856, 100.25502], [27.13225, 100.26278], [27.13599, 100.26272], [27.14755, 100.25], [27.14805, 100.25201], [27.15175, 100.25115], [27.15024, 100.26131], [27.15339, 100.25681], [27.15382, 100.26157], [27.15594, 100.25909], [27.15274, 100.26611], [27.15533, 100.26857], [27.16408, 100.26887], [27.16531, 100.26274], [27.16951, 100.2598], [27.17301, 100.26225], [27.17898, 100.26083], [27.18427, 100.26605], [27.19152, 100.26256], [27.19752, 100.27903], [27.20966, 100.28574], [27.20274, 100.27604], [27.20648, 100.26943], [27.20541, 100.26675], [27.21337, 100.27008], [27.22073, 100.26476], [27.22687, 100.26672], [27.23255, 100.26245], [27.23206, 100.25814], [27.24046, 100.26004], [27.24347, 100.25558], [27.24691, 100.25533], [27.2538, 100.23444], [27.26048, 100.22478], [27.25882, 100.23472], [27.26208, 100.23843], [27.25924, 100.24433], [27.26355, 100.23921], [27.2643, 100.2335], [27.26413, 100.24147], [27.2673, 100.23457], [27.26705, 100.24197], [27.27009, 100.24332], [27.26828, 100.24158], [27.27104, 100.23711], [27.27043, 100.23104], [27.27509, 100.22566], [27.27396, 100.22409], [27.27584, 100.22536], [27.2756, 100.2314], [27.27754, 100.22726], [27.27987, 100.23011], [27.27923, 100.22701], [27.28193, 100.22882], [27.28085, 100.2339], [27.28397, 100.23013], [27.28223, 100.23632], [27.28753, 100.23602], [27.28848, 100.23268], [27.2961, 100.24399], [27.30035, 100.24451], [27.30042, 100.24081], [27.30752, 100.24418], [27.31169, 100.23161], [27.30846, 100.21849], [27.31633, 100.21283], [27.31238, 100.20961], [27.31196, 100.20504], [27.30691, 100.20549], [27.30735, 100.2029], [27.30259, 100.20061], [27.29914, 100.19376], [27.28951, 100.19015], [27.27826, 100.18051], [27.27379, 100.17063], [27.26396, 100.16879], [27.25787, 100.16096], [27.25864, 100.15868], [27.25317, 100.15418], [27.25498, 100.15771], [27.24824, 100.1479], [27.24044, 100.14568], [27.21279, 100.12094], [27.20575, 100.11651], [27.19935, 100.11615], [27.18946, 100.10653], [27.18432, 100.10523], [27.19275, 100.11276]]}, {"day": "D4", "color": "#1e293b", "dashed": false, "tooltip": "D4：虎跳峡（上虎跳） → 白水台（中国棉花堡）（实测公路约 78.9 km）", "coords": [[27.19275, 100.11276], [27.18432, 100.10523], [27.18946, 100.10653], [27.19935, 100.11615], [27.20575, 100.11651], [27.21279, 100.12094], [27.24044, 100.14568], [27.24824, 100.1479], [27.25498, 100.15771], [27.25317, 100.15418], [27.25864, 100.15868], [27.25787, 100.16096], [27.26383, 100.16867], [27.27379, 100.17063], [27.27601, 100.178], [27.28951, 100.19015], [27.31372, 100.20217], [27.31435, 100.20707], [27.31762, 100.21014], [27.32231, 100.20958], [27.32021, 100.21205], [27.32283, 100.21528], [27.32109, 100.21932], [27.32285, 100.2201], [27.32288, 100.2177], [27.32495, 100.22003], [27.32947, 100.21646], [27.3265, 100.21691], [27.32466, 100.21331], [27.33051, 100.20925], [27.33186, 100.20531], [27.3316, 100.2121], [27.33611, 100.20402], [27.33461, 100.20892], [27.33857, 100.2077], [27.33605, 100.20677], [27.34131, 100.19809], [27.33975, 100.19306], [27.3362, 100.19165], [27.34074, 100.19187], [27.33748, 100.19034], [27.34119, 100.18972], [27.34302, 100.19584], [27.34398, 100.18271], [27.35392, 100.16056], [27.35778, 100.1605], [27.35364, 100.16894], [27.35302, 100.17873], [27.35553, 100.17529], [27.35617, 100.17983], [27.35718, 100.17081], [27.37158, 100.15318], [27.37303, 100.145], [27.3704, 100.14287], [27.3723, 100.13573], [27.38141, 100.13318], [27.3892, 100.13499], [27.39779, 100.15074], [27.39541, 100.14149], [27.40078, 100.13327], [27.42294, 100.13129], [27.43564, 100.12701], [27.44208, 100.11883], [27.44757, 100.12162], [27.45652, 100.11716], [27.46233, 100.1076], [27.46555, 100.08572], [27.46067, 100.0753], [27.46133, 100.06478], [27.45846, 100.05877], [27.45764, 100.04467], [27.46604, 100.05153], [27.47161, 100.06243], [27.47551, 100.06061], [27.47878, 100.06289], [27.485, 100.06048], [27.48835, 100.05212], [27.49895, 100.045], [27.50074, 100.05259], [27.50279, 100.04593]]}, {"day": "D4", "color": "#1e293b", "dashed": false, "tooltip": "D4：白水台（中国棉花堡） → 独克宗古城（入住休整）（实测公路约 99.5 km）", "coords": [[27.50279, 100.04593], [27.50069, 100.05261], [27.49895, 100.045], [27.50289, 100.03654], [27.50668, 100.03523], [27.51356, 100.04596], [27.51752, 100.04767], [27.52156, 100.04521], [27.52392, 100.03665], [27.53083, 100.03399], [27.52625, 100.04125], [27.53611, 100.04518], [27.53136, 100.04001], [27.53307, 100.03834], [27.54973, 100.04857], [27.54245, 100.04305], [27.53968, 100.03748], [27.54956, 100.02849], [27.54988, 100.03147], [27.55433, 100.03212], [27.56337, 100.02432], [27.57323, 100.02589], [27.56783, 100.02239], [27.57186, 100.01934], [27.57146, 100.01577], [27.5753, 100.01686], [27.57923, 100.01238], [27.58385, 100.021], [27.58911, 100.02491], [27.59239, 100.02422], [27.59247, 100.01945], [27.59475, 100.0182], [27.59975, 100.02076], [27.60224, 100.01917], [27.59943, 100.02222], [27.612, 100.02217], [27.61538, 100.02894], [27.61285, 100.03178], [27.61463, 100.03809], [27.61163, 100.04015], [27.61323, 100.04081], [27.6165, 100.03907], [27.61696, 100.03422], [27.6213, 100.03253], [27.62875, 100.03116], [27.62361, 100.0355], [27.62251, 100.0412], [27.62742, 100.03505], [27.63773, 100.03497], [27.63635, 100.03176], [27.6487, 100.03387], [27.65478, 100.03009], [27.65875, 100.03067], [27.66379, 100.02534], [27.664, 100.02746], [27.6742, 100.0263], [27.68231, 100.02095], [27.68268, 100.0258], [27.68992, 100.02394], [27.6917, 100.02796], [27.69158, 100.02427], [27.68764, 100.02232], [27.69353, 100.02483], [27.69013, 100.02], [27.69118, 100.01649], [27.69383, 100.0197], [27.69151, 100.01053], [27.69626, 100.01545], [27.70093, 100.01559], [27.7027, 100.02405], [27.70695, 100.02385], [27.70766, 100.03248], [27.70694, 100.02827], [27.71038, 100.01997], [27.70812, 100.01543], [27.7104, 100.00288], [27.70816, 99.99448], [27.71795, 99.98289], [27.72516, 99.98501], [27.72919, 99.97246], [27.73739, 99.95867], [27.73464, 99.9575], [27.73953, 99.95759], [27.74138, 99.95411], [27.74365, 99.95482], [27.75676, 99.94585], [27.77347, 99.91953], [27.78382, 99.91506], [27.79378, 99.91458], [27.80295, 99.90729], [27.80038, 99.89468], [27.80146, 99.88484], [27.79502, 99.86622], [27.79877, 99.84585], [27.79451, 99.83808], [27.80603, 99.82519], [27.80353, 99.81196], [27.81976, 99.79028], [27.81867, 99.76726], [27.82264, 99.76231], [27.83394, 99.76384], [27.83236, 99.74553], [27.82952, 99.74299], [27.82919, 99.7091], [27.81985, 99.70901], [27.8195, 99.7068]]}, {"day": "D5", "color": "#059669", "dashed": false, "tooltip": "D5：独克宗古城（入住休整） → 噶丹·松赞林寺（实测公路约 6.1 km）", "coords": [[27.8195, 99.7068], [27.81985, 99.70901], [27.83957, 99.70904], [27.84125, 99.71407], [27.85166, 99.71113], [27.85218, 99.71288], [27.85214, 99.71459], [27.85237, 99.71459], [27.85306, 99.71395], [27.85396, 99.71408], [27.85371, 99.7136], [27.85389, 99.71332], [27.85461, 99.7132], [27.85554, 99.71222], [27.85819, 99.71089], [27.8597, 99.70891], [27.86022, 99.7103], [27.86016, 99.71107], [27.86132, 99.71174], [27.86139, 99.71276]]}, {"day": "D5", "color": "#059669", "dashed": false, "tooltip": "D5：噶丹·松赞林寺 → 纳帕海依拉草原环湖（实测公路约 22.3 km）", "coords": [[27.86139, 99.71276], [27.86132, 99.71174], [27.86016, 99.71107], [27.8597, 99.70891], [27.85819, 99.71089], [27.85378, 99.71341], [27.85396, 99.71408], [27.85214, 99.71459], [27.85207, 99.71239], [27.84986, 99.70502], [27.84837, 99.70374], [27.84794, 99.70104], [27.84567, 99.69617], [27.8455, 99.69379], [27.85005, 99.68411], [27.85066, 99.67995], [27.85737, 99.67588], [27.86337, 99.6737], [27.87002, 99.67366], [27.88508, 99.66537], [27.88987, 99.66039], [27.89376, 99.65249], [27.9034, 99.64329], [27.90359, 99.64181], [27.90157, 99.64026], [27.89712, 99.63879], [27.90461, 99.63443], [27.90737, 99.63112], [27.90765, 99.62821], [27.90618, 99.6282], [27.90229, 99.62981], [27.89701, 99.63018], [27.89408, 99.62968], [27.89338, 99.62868], [27.89403, 99.62313], [27.89367, 99.62246], [27.88843, 99.62116], [27.88641, 99.6225], [27.88452, 99.62145], [27.8831, 99.62383], [27.88361, 99.62581], [27.88303, 99.62717], [27.88101, 99.626], [27.87662, 99.62679], [27.87304, 99.6255], [27.86753, 99.62668], [27.86616, 99.62903], [27.86235, 99.6311], [27.86113, 99.63467]]}, {"day": "D6", "color": "#059669", "dashed": false, "tooltip": "D6：纳帕海依拉草原环湖 → 普达措国家公园（实测公路约 52.8 km）", "coords": [[27.86113, 99.63467], [27.86235, 99.6311], [27.86616, 99.62903], [27.86753, 99.62668], [27.87304, 99.6255], [27.88303, 99.62717], [27.8831, 99.62383], [27.88452, 99.62145], [27.89367, 99.62246], [27.89408, 99.62968], [27.90229, 99.62981], [27.90765, 99.62821], [27.90737, 99.63112], [27.90461, 99.63443], [27.89712, 99.63879], [27.90157, 99.64026], [27.90359, 99.64181], [27.90345, 99.6432], [27.89376, 99.65249], [27.88962, 99.66074], [27.88463, 99.66573], [27.87002, 99.67366], [27.86362, 99.67362], [27.85112, 99.67937], [27.8455, 99.69379], [27.84569, 99.69692], [27.8361, 99.70396], [27.83998, 99.70988], [27.84368, 99.72207], [27.83074, 99.73288], [27.82942, 99.743], [27.83226, 99.74555], [27.83231, 99.75716], [27.83378, 99.76421], [27.83167, 99.76513], [27.82262, 99.7622], [27.81859, 99.76721], [27.81777, 99.77732], [27.81967, 99.79024], [27.81487, 99.79748], [27.8077, 99.80454], [27.80344, 99.8119], [27.80314, 99.81461], [27.80602, 99.82246], [27.80593, 99.82515], [27.80035, 99.82981], [27.79432, 99.83871], [27.79502, 99.84152], [27.79868, 99.84587], [27.79492, 99.86623], [27.80136, 99.88487], [27.80029, 99.89469], [27.80294, 99.90539], [27.80859, 99.90789], [27.8096, 99.9137], [27.81705, 99.92756], [27.81705, 99.93562], [27.82586, 99.94521], [27.82889, 99.95078], [27.82811, 99.95306], [27.82608, 99.95265], [27.82533, 99.95742], [27.82613, 99.95528], [27.82875, 99.95657], [27.83511, 99.95454]]}, {"day": "D7", "color": "#ea580c", "dashed": true, "tooltip": "D7：普达措国家公园 → 白沙古镇（午后返丽江）（实测公路约 203.0 km）", "coords": [[27.83511, 99.95454], [27.82533, 99.95742], [27.79502, 99.86622], [27.79455, 99.83788], [27.81976, 99.79028], [27.81781, 99.77159], [27.76232, 99.71594], [27.69243, 99.72681], [27.60877, 99.76966], [27.60011, 99.78688], [27.51997, 99.83574], [27.51994, 99.84845], [27.46607, 99.89042], [27.46174, 99.91546], [27.42876, 99.92464], [27.41602, 99.95113], [27.39499, 99.94625], [27.36797, 99.97024], [27.34323, 99.95591], [27.33461, 99.98647], [27.31312, 99.9874], [27.26773, 100.01798], [27.22666, 100.02411], [27.16847, 100.06421], [27.11421, 100.05282], [27.05241, 100.07458], [27.03492, 100.06447], [27.0041, 100.07274], [26.98023, 100.0614], [26.93507, 100.06019], [26.88923, 100.04352], [26.87071, 100.0209], [26.85871, 100.02429], [26.86797, 100.03487], [26.85827, 100.03298], [26.86234, 100.04481], [26.82458, 100.09788], [26.8199, 100.12669], [26.88296, 100.17116], [26.88303, 100.20032], [26.9069, 100.19604], [26.91477, 100.2106], [26.94532, 100.21466], [26.96614, 100.20443], [26.95939, 100.2175]]}, {"day": "D8", "color": "#ea580c", "dashed": false, "tooltip": "D8：白沙古镇（午后返丽江） → 香巴拉牧场（最后一天）（实测公路约 10.1 km）", "coords": [[26.95939, 100.2175], [26.95938, 100.21731], [26.95748, 100.21746], [26.95743, 100.21863], [26.95381, 100.21976], [26.95317, 100.21933], [26.95279, 100.21778], [26.95256, 100.21751], [26.94772, 100.21627], [26.94741, 100.21609], [26.94717, 100.21569], [26.94697, 100.21452], [26.94699, 100.21309], [26.94745, 100.21096], [26.94984, 100.21079], [26.9507, 100.21003], [26.95167, 100.20948], [26.95211, 100.20885], [26.95431, 100.2085], [26.95553, 100.20755], [26.9565, 100.20729], [26.95759, 100.20619], [26.95767, 100.20555], [26.95901, 100.2035], [26.95998, 100.20268], [26.96017, 100.20187], [26.9598, 100.20113], [26.95968, 100.20036], [26.95922, 100.2002], [26.959, 100.20086], [26.95823, 100.20131], [26.95772, 100.20222], [26.9568, 100.20269], [26.95537, 100.20375], [26.9539, 100.20438], [26.95363, 100.20403], [26.95368, 100.20338], [26.95522, 100.20201], [26.95523, 100.2018], [26.95486, 100.20186], [26.95399, 100.20157], [26.95348, 100.20187], [26.95278, 100.2026], [26.95084, 100.20291], [26.95028, 100.2028], [26.9497, 100.20243], [26.94926, 100.20135], [26.9497, 100.20066], [26.95066, 100.2001], [26.95187, 100.20017], [26.95319, 100.19968], [26.95378, 100.19869], [26.95391, 100.19755], [26.95378, 100.19728], [26.95308, 100.19672], [26.9525, 100.19657], [26.95211, 100.19674], [26.95202, 100.19661], [26.95224, 100.19634], [26.95333, 100.196], [26.95398, 100.19609], [26.95412, 100.19577], [26.9539, 100.19562], [26.95186, 100.19558], [26.95174, 100.19539], [26.95236, 100.19508], [26.9529, 100.19506], [26.95365, 100.19455], [26.9546, 100.19345], [26.95531, 100.19319], [26.95543, 100.19246], [26.95524, 100.1924], [26.95505, 100.19298], [26.95447, 100.19312], [26.95389, 100.19367], [26.95262, 100.19395], [26.95259, 100.1937], [26.95303, 100.19368], [26.95397, 100.19324], [26.95401, 100.19224], [26.95383, 100.19237], [26.95387, 100.19291], [26.95375, 100.19306], [26.95319, 100.19303], [26.95243, 100.19325], [26.95155, 100.19292], [26.95158, 100.19272], [26.95267, 100.19261], [26.95321, 100.19196], [26.95237, 100.19223], [26.95206, 100.19216], [26.95053, 100.19122], [26.94946, 100.19079], [26.94881, 100.19009]]}, {"day": "D8", "color": "#ea580c", "dashed": false, "tooltip": "D8：香巴拉牧场（最后一天） → 丽江三义国际机场（实测公路约 46.7 km）", "coords": [[26.94881, 100.19009], [26.95401, 100.19224], [26.95262, 100.19395], [26.95543, 100.19246], [26.95174, 100.19539], [26.95412, 100.19577], [26.95202, 100.19661], [26.95378, 100.19869], [26.9497, 100.20243], [26.95523, 100.2018], [26.9539, 100.20438], [26.95922, 100.2002], [26.96017, 100.20187], [26.9565, 100.20729], [26.94745, 100.21096], [26.94698, 100.21459], [26.93073, 100.21219], [26.92741, 100.20759], [26.92704, 100.21192], [26.91484, 100.21043], [26.91385, 100.21605], [26.88083, 100.22063], [26.88157, 100.23245], [26.87786, 100.23997], [26.8817, 100.24853], [26.87031, 100.25092], [26.86014, 100.25815], [26.83474, 100.28229], [26.81795, 100.2867], [26.79182, 100.29069], [26.7877, 100.28493], [26.77154, 100.27855], [26.76751, 100.27275], [26.75836, 100.27609], [26.74791, 100.2711], [26.74251, 100.26416], [26.72883, 100.25947], [26.70748, 100.26109], [26.70095, 100.25659], [26.69107, 100.25446], [26.69307, 100.24762], [26.67983, 100.24403]]}];
+
+const FLAT_STOPS = [];
+DAYS.forEach(d => {
+  d.stops.forEach(s => {
+    FLAT_STOPS.push({ ...s, day: d.day, dayLabel: d.label, dayDrive: d.drive_total, num: FLAT_STOPS.length + 1 });
+  });
+});
+
+// WGS-84 to GCJ-02 for pixel-accurate alignment on Amap Chinese HD tiles
+function tLat(x, y) {
+  let r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+  r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI))*2/3;
+  r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI))*2/3;
+  r += (160*Math.sin(y/12*Math.PI) + 320*Math.sin(y*Math.PI/30))*2/3;
+  return r;
+}
+function tLng(x, y) {
+  let r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+  r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI))*2/3;
+  r += (20*Math.sin(x*Math.PI) + 40*Math.sin(x/3*Math.PI))*2/3;
+  r += (150*Math.sin(x/12*Math.PI) + 300*Math.sin(x/30*Math.PI))*2/3;
+  return r;
+}
+function toGCJ(lat, lng) {
+  const a = 6378245.0, ee = 0.00669342162296594323;
+  let dLat = tLat(lng - 105.0, lat - 35.0);
+  let dLng = tLng(lng - 105.0, lat - 35.0);
+  const radLat = lat / 180.0 * Math.PI;
+  let magic = Math.sin(radLat);
+  magic = 1 - ee * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+  dLng = (dLng * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+  return [lat + dLat, lng + dLng];
+}
+
+const map = L.map('map', { zoomControl: false, scrollWheelZoom: true, maxZoom: 18, minZoom: 5 });
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// Live Amap Chinese HD Street Tiles (zoom 5..18, China-direct!)
+const amapRoad = L.tileLayer(
+  'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}',
+  { subdomains: ['1','2','3','4'], maxZoom: 18, minZoom: 5, attribution: '高德中文高清地图' }
+).addTo(map);
+
+// Live Amap Satellite + Chinese Road Labels
+const amapSat = L.layerGroup([
+  L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxZoom: 18 }),
+  L.tileLayer('https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}', { subdomains: ['1','2','3','4'], maxZoom: 18 })
+]);
+
+document.getElementById('btnRoad').onclick = () => {
+  map.removeLayer(amapSat); amapRoad.addTo(map);
+  document.getElementById('btnRoad').classList.add('active');
+  document.getElementById('btnSat').classList.remove('active');
+};
+document.getElementById('btnSat').onclick = () => {
+  map.removeLayer(amapRoad); amapSat.addTo(map);
+  document.getElementById('btnSat').classList.add('active');
+  document.getElementById('btnRoad').classList.remove('active');
+};
+
+// Draw real OSRM road-following highway segments
+ROAD_SEGMENTS.forEach(seg => {
+  const pts = seg.coords.map(c => toGCJ(c[0], c[1]));
+  L.polyline(pts, { color: '#ffffff', weight: 7.5, opacity: 0.9 }).addTo(map);
+  const line = L.polyline(pts, {
+    color: seg.color,
+    weight: 4.2,
+    opacity: 0.95,
+    dashArray: seg.dashed ? '9, 7' : null
+  }).addTo(map);
+  if (seg.tooltip) {
+    line.bindTooltip(seg.tooltip, { sticky: true, direction: 'top' });
+  }
+});
+
+// Render numbered circular markers
+const markerMap = {};
+const allPos = [];
+let currentIdx = -1;
+
+FLAT_STOPS.forEach((s, idx) => {
+  const pos = toGCJ(s.lat, s.lng);
+  allPos.push(pos);
+  const isBranch = ['D5','D6','D7'].includes(s.day);
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="num-pin ${isBranch ? 'accent' : ''}" id="pin-${idx}"><div class="num-circle">${s.num}</div><div class="num-text">${s.short}</div></div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 0]
+  });
+  const m = L.marker(pos, { icon, zIndexOffset: idx * 10 }).addTo(map);
+  m.on('click', () => selectStop(idx, true));
+  markerMap[idx] = { marker: m, pos };
+});
+
+const fullBounds = L.latLngBounds(allPos).pad(0.14);
+map.fitBounds(fullBounds);
+
+// Render Left Day-by-Day Sidebar
+const sbList = document.getElementById('sbList');
+DAYS.forEach(d => {
+  const group = document.createElement('div');
+  group.className = 'day-group';
+
+  const head = document.createElement('div');
+  head.className = 'day-head';
+  head.dataset.day = d.day;
+  head.innerHTML = `<div class="day-title">${d.label}</div><div class="day-drive">${d.drive_total}</div>`;
+  head.onclick = () => focusDay(d.day);
+  group.appendChild(head);
+
+  d.stops.forEach(s => {
+    const idx = FLAT_STOPS.findIndex(x => x.name === s.name && x.day === d.day);
+    const item = document.createElement('div');
+    item.className = 'stop-item';
+    item.id = `sb-stop-${idx}`;
+    item.innerHTML = `
+      <div class="stop-num">${FLAT_STOPS[idx].num}</div>
+      <div class="stop-meta">
+        <div class="stop-name">${s.name}</div>
+        <div class="stop-time">${s.time}</div>
+      </div>
+    `;
+    item.onclick = () => selectStop(idx, true);
+    group.appendChild(item);
+  });
+
+  sbList.appendChild(group);
+});
+
+const drawer = document.getElementById('drawer');
+function selectStop(idx, fly = true) {
+  currentIdx = idx;
+  const s = FLAT_STOPS[idx];
+  const gcj = markerMap[idx].pos;
+  document.querySelectorAll('.num-pin').forEach(el => el.classList.remove('selected'));
+  const pinEl = document.getElementById(`pin-${idx}`);
+  if (pinEl) pinEl.classList.add('selected');
+
+  document.querySelectorAll('.stop-item').forEach(el => el.classList.remove('active'));
+  const sbEl = document.getElementById(`sb-stop-${idx}`);
+  if (sbEl) {
+    sbEl.classList.add('active');
+    sbEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  document.querySelectorAll('.day-head').forEach(el => el.classList.toggle('active', el.dataset.day === s.day));
+
+  document.getElementById('dImg').src = s.img;
+  document.getElementById('dDayPill').textContent = `${s.dayLabel} · 第 ${s.num} 站`;
+  document.getElementById('dTitle').textContent = s.name;
+  document.getElementById('dTime').textContent = `⏰ ${s.time}`;
+  document.getElementById('dAlt').textContent = `🏔️ 海拔 ${s.alt}`;
+  document.getElementById('dDrive').textContent = s.drive;
+  document.getElementById('dNav').textContent = s.nav;
+  document.getElementById('dDesc').textContent = s.desc;
+  document.getElementById('dAmapLink').href = `https://uri.amap.com/marker?position=${gcj[1].toFixed(6)},${gcj[0].toFixed(6)}&name=${encodeURIComponent(s.nav)}`;
+  document.getElementById('btnPrev').disabled = (idx === 0);
+  document.getElementById('btnNext').disabled = (idx === FLAT_STOPS.length - 1);
+
+  drawer.classList.add('open');
+  if (fly) {
+    map.flyTo(gcj, 13, { duration: 0.7 });
+  }
+}
+
+function focusDay(dayCode) {
+  document.querySelectorAll('.day-head').forEach(el => el.classList.toggle('active', el.dataset.day === dayCode));
+  const idxs = FLAT_STOPS.map((s, i) => s.day === dayCode ? i : -1).filter(i => i >= 0);
+  if (!idxs.length) return;
+  if (idxs.length === 1) {
+    selectStop(idxs[0], true);
+  } else {
+    const b = L.latLngBounds(idxs.map(i => markerMap[i].pos)).pad(0.35);
+    map.fitBounds(b, { animate: true, maxZoom: 12 });
+    selectStop(idxs[0], false);
+  }
+}
+
+document.getElementById('dClose').onclick = () => {
+  drawer.classList.remove('open');
+  document.querySelectorAll('.num-pin').forEach(el => el.classList.remove('selected'));
+};
+document.getElementById('btnPrev').onclick = () => { if (currentIdx > 0) selectStop(currentIdx - 1, true); };
+document.getElementById('btnNext').onclick = () => { if (currentIdx < FLAT_STOPS.length - 1) selectStop(currentIdx + 1, true); };
+document.getElementById('btnAll').onclick = () => {
+  drawer.classList.remove('open');
+  document.querySelectorAll('.day-head').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.stop-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.num-pin').forEach(el => el.classList.remove('selected'));
+  map.fitBounds(fullBounds, { animate: true });
+};
+document.getElementById('btnToggleSb').onclick = () => {
+  const sb = document.querySelector('.sidebar');
+  sb.style.display = (sb.style.display === 'none') ? 'flex' : 'none';
+  setTimeout(() => map.invalidateSize(), 200);
+};
+</script>
+</body>
+</html>

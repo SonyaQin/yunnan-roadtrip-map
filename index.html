@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2027 云南滇西北8日自驾 · 3套方案交互地图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .tabs { display: flex; gap: 8px; padding: 8px 12px; background: #0f172a; align-items: center; }
+  .tab { border: 1px solid #334155; background: #1e293b; color: #e2e8f0; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .tab.active { background: #dc2626; border-color: #dc2626; color: #fff; }
+  iframe { width: 100%; height: calc(100vh - 46px); border: none; display: block; }
+</style>
+</head>
+<body>
+<div class="tabs">
+  <button class="tab active" onclick="go('plan1.html', this, '#dc2626')">方案一：圆梦梅里雪山</button>
+  <button class="tab" onclick="go('plan2.html', this, '#059669')">方案二：香格里拉深度游</button>
+  <button class="tab" onclick="go('plan3.html', this, '#7c3aed')">方案三：丽江多玩一天</button>
+</div>
+<iframe id="f" src="plan1.html"></iframe>
+<script>
+function go(src, el, color) {
+  document.getElementById('f').src = src;
+  document.querySelectorAll('.tab').forEach(t => { t.classList.remove('active'); t.style.background = '#1e293b'; t.style.borderColor = '#334155'; });
+  el.classList.add('active'); el.style.background = color; el.style.borderColor = color;
+}
+</script>
+</body>
+</html>
