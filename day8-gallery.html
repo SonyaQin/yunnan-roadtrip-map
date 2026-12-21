@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Day 8 忠义市场与丽江返程实景图集</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-drag: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  .wrap {
+    position: relative; width: 100%; height: 100vh;
+    display: flex; flex-direction: column; padding: 8px 0 6px;
+  }
+  .top-pills {
+    display: flex; align-items: center; gap: 8px; padding: 0 14px 10px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .top-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    border: 1px solid #e2e8f0; background: #f8fafc; color: #475569;
+    font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+    cursor: pointer; transition: all 0.18s ease; white-space: nowrap;
+  }
+  .pill:hover { border-color: #0f172a; color: #0f172a; }
+  .pill.active { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+  .hint { margin-left: auto; font-size: 12px; color: #94a3b8; white-space: nowrap; padding-left: 8px; }
+
+  .track {
+    flex: 1; min-height: 0;
+    display: flex; align-items: center; gap: 14px;
+    padding: 2px 14px 8px;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    cursor: grab;
+    scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent;
+  }
+  .track.dragging { cursor: grabbing; scroll-snap-type: none; scroll-behavior: auto; }
+  .track::-webkit-scrollbar { height: 6px; }
+  .track::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+  .card {
+    position: relative; height: 100%; flex-shrink: 0;
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10);
+    scroll-snap-align: start;
+    background: #f1f5f9;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card:hover { box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16); }
+  .card img {
+    height: 100%; width: auto; display: block; object-fit: cover;
+    pointer-events: none;
+  }
+  .caption {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 28px 16px 13px;
+    background: linear-gradient(to top, rgba(15,23,42,0.80) 0%, rgba(15,23,42,0.34) 60%, rgba(15,23,42,0) 100%);
+    color: #fff; display: flex; align-items: baseline; gap: 8px;
+    pointer-events: none;
+  }
+  .cap-title { font-size: 16px; font-weight: 800; letter-spacing: 0.3px; }
+  .cap-sub { font-size: 12.5px; color: rgba(255,255,255,0.88); font-weight: 500; }
+
+  .arrow {
+    position: absolute; top: 53%; transform: translateY(-50%);
+    width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(15,23,42,0.1);
+    background: rgba(255,255,255,0.92); color: #0f172a;
+    font-size: 22px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(15,23,42,0.18);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 20; transition: all 0.15s ease; backdrop-filter: blur(6px);
+  }
+  .arrow:hover { background: #0f172a; color: #fff; }
+  .arrow.prev { left: 20px; }
+  .arrow.next { right: 20px; }
+
+  .zoom-btn {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(15,23,42,0.55); color: #fff; border: none;
+    border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.15s;
+  }
+  .card:hover .zoom-btn { opacity: 1; }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.92);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+    padding: 18px; cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96%; max-height: 92vh; border-radius: 12px; object-fit: contain; box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+  .lb-close {
+    position: absolute; top: 14px; right: 18px; width: 36px; height: 36px;
+    border-radius: 50%; border: none; background: rgba(255,255,255,0.2); color: #fff;
+    font-size: 22px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-pills" id="pills">
+    <button class="pill active" data-idx="0" data-range="0">01 · 忠义市场</button>
+    <button class="pill" data-idx="1" data-range="1">02 · 丽江三义机场返程</button>
+    <span class="hint">↔ 左右拖动或滑动浏览（共 2 张）· 点击放大</span>
+  </div>
+
+  <button class="arrow prev" id="btnPrev" title="向左滑动">‹</button>
+  <button class="arrow next" id="btnNext" title="向右滑动">›</button>
+
+  <div class="track" id="track">
+    <div class="card" id="card-0">
+      <img src="photos/d8_1_zhongyi.jpg" alt="忠义市场 · 烟火气与鲜花饼" />
+      <button class="zoom-btn" onclick="openLb('photos/d8_1_zhongyi.jpg')">🔍 放大</button>
+      <div class="caption"><span class="cap-title">忠义市场 · 烟火气与鲜花饼</span><span class="cap-sub">丽江最接地气的本地集市，打卡现烤玫瑰鲜花饼与伴手礼</span></div>
+    </div>
+    <div class="card" id="card-1">
+      <img src="photos/d8_2_airport.jpg" alt="丽江三义机场 · 云端返程" />
+      <button class="zoom-btn" onclick="openLb('photos/d8_2_airport.jpg')">🔍 放大</button>
+      <div class="caption"><span class="cap-title">丽江三义机场 · 云端返程</span><span class="cap-sub">舷窗俯瞰碧绿江河与滇西北群山，圆满收官 8 天自驾</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lb" onclick="closeLb()">
+  <button class="lb-close">×</button>
+  <img id="lbImg" src="" alt="预览" />
+</div>
+
+<script>
+const track = document.getElementById('track');
+const pills = document.querySelectorAll('.pill');
+const cards = [0,1,2,3,4,5,6].map(i => document.getElementById('card-' + i));
+
+let isDown = false, startX = 0, scrollLeft = 0, moved = false;
+track.addEventListener('mousedown', e => {
+  if (e.target.tagName === 'BUTTON') return;
+  isDown = true; moved = false;
+  track.classList.add('dragging');
+  startX = e.pageX - track.offsetLeft;
+  scrollLeft = track.scrollLeft;
+});
+window.addEventListener('mouseup', () => {
+  isDown = false;
+  track.classList.remove('dragging');
+});
+track.addEventListener('mousemove', e => {
+  if (!isDown) return;
+  e.preventDefault();
+  const x = e.pageX - track.offsetLeft;
+  const walk = (x - startX) * 1.25;
+  if (Math.abs(walk) > 5) moved = true;
+  track.scrollLeft = scrollLeft - walk;
+});
+
+cards.forEach(c => {
+  c.addEventListener('click', e => {
+    if (moved || e.target.tagName === 'BUTTON') return;
+    openLb(c.querySelector('img').src);
+  });
+});
+
+pills.forEach(p => {
+  p.addEventListener('click', () => {
+    const idx = parseInt(p.dataset.idx, 10);
+    pills.forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    cards[idx].scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
+  });
+});
+
+track.addEventListener('scroll', () => {
+  const center = track.scrollLeft + 140;
+  let best = 0;
+  cards.forEach((c, i) => {
+    if (c.offsetLeft <= center) best = i;
+  });
+  pills.forEach(p => {
+    const nums = p.dataset.range.split(',').map(Number);
+    p.classList.toggle('active', nums.includes(best));
+  });
+});
+
+document.getElementById('btnPrev').onclick = () => { track.scrollBy({ left: -380, behavior: 'smooth' }); };
+document.getElementById('btnNext').onclick = () => { track.scrollBy({ left: 380, behavior: 'smooth' }); };
+
+function openLb(src) {
+  document.getElementById('lbImg').src = src;
+  document.getElementById('lb').classList.add('open');
+}
+function closeLb() {
+  document.getElementById('lb').classList.remove('open');
+}
+</script>
+</body>
+</html>
